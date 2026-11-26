@@ -1,0 +1,6 @@
+{
+  "name": "ClaimWise AI",
+  "description": "AI-powered Employee Expense Reimbursement & Compliance Platform for Nova Foods India Pvt Ltd. From Receipt to Reimbursement, Powered by AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

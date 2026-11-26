@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Employee, Manager, Finance Controller, or Admin directory record for Nova Foods India Pvt Ltd.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employeeCode": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^NF-[0-9]{4}$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["employee", "manager", "finance", "admin"] },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "costCentre": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "grade": { "type": "string", "enum": ["G1", "G2", "G3", "G4", "G5"] },
+        "managerId": { "type": "string", "maxLength": 128 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "isActive": { "type": "boolean" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "name", "employeeCode", "email", "role", "department", "costCentre", "grade", "location", "isActive", "ownerUid"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Corporate department within Nova Foods India Pvt Ltd.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "headName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "annualBudgetInr": { "type": "number" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "code", "name", "headName", "annualBudgetInr", "ownerUid"]
+    },
+    "CostCentre": {
+      "title": "CostCentre",
+      "description": "Cost centre allocation code for Nova Foods India Pvt Ltd.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "code", "name", "department", "location", "ownerUid"]
+    },
+    "ExpensePolicy": {
+      "title": "ExpensePolicy",
+      "description": "Reimbursement limit and compliance rule by category, grade, and city tier.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "grade": { "type": "string", "enum": ["G1", "G2", "G3", "G4", "G5"] },
+        "limitPerDay": { "type": "number" },
+        "limitPerUnit": { "type": "number" },
+        "cityTier": { "type": "string", "enum": ["Tier 1", "Tier 2", "All"] },
+        "requiresReceipt": { "type": "boolean" },
+        "requiresPreApproval": { "type": "boolean" },
+        "gstEligible": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "category", "grade", "limitPerDay", "limitPerUnit", "cityTier", "requiresReceipt", "requiresPreApproval", "ownerUid"]
+    },
+    "ExpenseClaim": {
+      "title": "ExpenseClaim",
+      "description": "Employee expense reimbursement claim header.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimNo": { "type": "string", "minLength": 8, "maxLength": 24, "pattern": "^EXP-[0-9]{4}-[0-9]{4}$" },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employeeCode": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "costCentre": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "grade": { "type": "string", "enum": ["G1", "G2", "G3", "G4", "G5"] },
+        "managerId": { "type": "string", "maxLength": 128 },
+        "purpose": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "destination": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "cityTier": { "type": "string", "enum": ["Tier 1", "Tier 2"] },
+        "tripFromDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "tripToDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "totalAmount": { "type": "number" },
+        "totalGstAmount": { "type": "number" },
+        "lineCount": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Submitted", "Manager Approved", "Rejected", "Sent Back", "Finance Verified", "Paid"]
+        },
+        "submittedDate": { "type": "string", "maxLength": 20 },
+        "hasPolicyViolation": { "type": "boolean" },
+        "isDuplicateFlagged": { "type": "boolean" },
+        "duplicateRefClaimNo": { "type": "string", "maxLength": 24 },
+        "complianceScore": { "type": "number" },
+        "aiComplianceSummary": { "type": "string", "maxLength": 600 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "claimNo", "employeeId", "employeeName", "employeeCode", "department", "costCentre", "grade", "purpose", "destination", "cityTier", "tripFromDate", "tripToDate", "totalAmount", "status", "ownerUid"]
+    },
+    "ExpenseLine": {
+      "title": "ExpenseLine",
+      "description": "Individual line item inside an expense claim.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "merchant": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "invoiceNo": { "type": "string", "maxLength": 60 },
+        "paymentMode": { "type": "string", "enum": ["Corporate Card", "Personal UPI", "Personal Card", "Cash", "NetBanking"] },
+        "receiptName": { "type": "string", "maxLength": 180 },
+        "receiptMimeType": { "type": "string", "maxLength": 80 },
+        "receiptUrl": { "type": "string", "maxLength": 500000 },
+        "preApprovalRef": { "type": "string", "maxLength": 60 },
+        "aiConfidenceScore": { "type": "number" },
+        "aiExtracted": { "type": "boolean" },
+        "aiCategoryReason": { "type": "string", "maxLength": 300 },
+        "aiFieldConfidence": { "type": "object" },
+        "aiSuggestedValues": { "type": "object" },
+        "aiUserOverrides": { "type": "array" },
+        "policyFlag": { "type": "string", "enum": ["Compliant", "Warning", "Violation"] },
+        "policyFlagReason": { "type": "string", "maxLength": 400 },
+        "policyPermissibleLimit": { "type": "number" },
+        "policyExcessAmount": { "type": "number" },
+        "policyExceptionCodes": { "type": "array" },
+        "aiPolicyRecommendation": { "type": "string", "maxLength": 400 },
+        "justification": { "type": "string", "maxLength": 400 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "claimId", "date", "category", "merchant", "amount", "gstAmount", "paymentMode", "policyFlag", "ownerUid"]
+    },
+    "ApprovalLog": {
+      "title": "ApprovalLog",
+      "description": "Immutable approval/rejection/verification event for an expense claim.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "claimNo": { "type": "string", "maxLength": 24 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "byUserId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "byName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "byRole": { "type": "string", "enum": ["employee", "manager", "finance", "admin"] },
+        "comments": { "type": "string", "maxLength": 500 },
+        "timestamp": { "type": "string", "maxLength": 40 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "claimId", "action", "byUserId", "byName", "byRole", "timestamp", "ownerUid"]
+    },
+    "AuditEntry": {
+      "title": "AuditEntry",
+      "description": "Immutable audit trail record for every data or workflow mutation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entityType": { "type": "string", "enum": ["Claim", "ExpenseLine", "Policy", "User", "Department", "CostCentre"] },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "claimNo": { "type": "string", "maxLength": 24 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["employee", "manager", "finance", "admin"] },
+        "details": { "type": "string", "maxLength": 500 },
+        "timestamp": { "type": "string", "maxLength": 40 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "entityType", "entityId", "action", "actorId", "actorName", "actorRole", "details", "timestamp", "ownerUid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Employee and role directory records."
+    },
+    "/departments/{deptId}": {
+      "schema": { "$ref": "#/entities/Department" },
+      "description": "Nova Foods corporate departments."
+    },
+    "/costCentres/{ccId}": {
+      "schema": { "$ref": "#/entities/CostCentre" },
+      "description": "Nova Foods cost centres."
+    },
+    "/expensePolicies/{policyId}": {
+      "schema": { "$ref": "#/entities/ExpensePolicy" },
+      "description": "Expense reimbursement limits and rules."
+    },
+    "/expenseClaims/{claimId}": {
+      "schema": { "$ref": "#/entities/ExpenseClaim" },
+      "description": "Employee expense claims."
+    },
+    "/expenseClaims/{claimId}/lines/{lineId}": {
+      "schema": { "$ref": "#/entities/ExpenseLine" },
+      "description": "Expense line items belonging to a parent claim."
+    },
+    "/expenseClaims/{claimId}/approvalLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ApprovalLog" },
+      "description": "Approval workflow logs belonging to a parent claim."
+    },
+    "/auditTrail/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditEntry" },
+      "description": "Immutable enterprise audit trail."
+    }
+  }
+}

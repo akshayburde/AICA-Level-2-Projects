@@ -1,0 +1,314 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isSignedIn() && request.auth.token.email == 'akshay.burde@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'akshay.burde@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwnerData(data) {
+      return isSignedIn() && data.ownerUid == request.auth.uid;
+    }
+
+    function isValidGrade(grade) {
+      return grade in ['G1', 'G2', 'G3', 'G4', 'G5'];
+    }
+
+    function isValidRole(role) {
+      return role in ['employee', 'manager', 'finance', 'admin'];
+    }
+
+    function isValidClaimStatus(status) {
+      return status in ['Draft', 'Submitted', 'Manager Approved', 'Rejected', 'Sent Back', 'Finance Verified', 'Paid'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['id', 'name', 'employeeCode', 'email', 'role', 'department', 'costCentre', 'grade', 'location', 'isActive', 'ownerUid'])
+        && data.keys().hasOnly(['id', 'name', 'employeeCode', 'email', 'role', 'department', 'costCentre', 'grade', 'managerId', 'location', 'avatarUrl', 'isActive', 'ownerUid'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.employeeCode is string && data.employeeCode.size() >= 3 && data.employeeCode.size() <= 24
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidRole(data.role)
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 80
+        && data.costCentre is string && data.costCentre.size() >= 2 && data.costCentre.size() <= 40
+        && isValidGrade(data.grade)
+        && (!('managerId' in data) || (data.managerId is string && data.managerId.size() <= 128))
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 80
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && data.isActive is bool
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidDepartment(data) {
+      return data.keys().hasAll(['id', 'code', 'name', 'headName', 'annualBudgetInr', 'ownerUid'])
+        && data.keys().hasOnly(['id', 'code', 'name', 'headName', 'annualBudgetInr', 'ownerUid'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 16
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.headName is string && data.headName.size() >= 2 && data.headName.size() <= 100
+        && (data.annualBudgetInr is int || data.annualBudgetInr is float) && data.annualBudgetInr >= 0
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidCostCentre(data) {
+      return data.keys().hasAll(['id', 'code', 'name', 'department', 'location', 'ownerUid'])
+        && data.keys().hasOnly(['id', 'code', 'name', 'department', 'location', 'ownerUid'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 24
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 80
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 80
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidExpensePolicy(data) {
+      return data.keys().hasAll(['id', 'category', 'grade', 'limitPerDay', 'limitPerUnit', 'cityTier', 'requiresReceipt', 'requiresPreApproval', 'ownerUid'])
+        && data.keys().hasOnly(['id', 'category', 'grade', 'limitPerDay', 'limitPerUnit', 'cityTier', 'requiresReceipt', 'requiresPreApproval', 'gstEligible', 'notes', 'ownerUid'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && isValidGrade(data.grade)
+        && (data.limitPerDay is int || data.limitPerDay is float) && data.limitPerDay >= 0
+        && (data.limitPerUnit is int || data.limitPerUnit is float) && data.limitPerUnit >= 0
+        && data.cityTier in ['Tier 1', 'Tier 2', 'All']
+        && data.requiresReceipt is bool
+        && data.requiresPreApproval is bool
+        && (!('gstEligible' in data) || data.gstEligible is bool)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidExpenseClaim(data) {
+      return data.keys().hasAll(['id', 'claimNo', 'employeeId', 'employeeName', 'employeeCode', 'department', 'costCentre', 'grade', 'purpose', 'destination', 'cityTier', 'tripFromDate', 'tripToDate', 'totalAmount', 'status', 'ownerUid'])
+        && data.keys().hasOnly(['id', 'claimNo', 'employeeId', 'employeeName', 'employeeCode', 'department', 'costCentre', 'grade', 'managerId', 'purpose', 'destination', 'cityTier', 'tripFromDate', 'tripToDate', 'totalAmount', 'totalGstAmount', 'lineCount', 'status', 'submittedDate', 'hasPolicyViolation', 'isDuplicateFlagged', 'duplicateRefClaimNo', 'complianceScore', 'aiComplianceSummary', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.claimNo is string && data.claimNo.matches('^EXP-[0-9]{4}-[0-9]{4}$')
+        && data.employeeId is string && data.employeeId.size() >= 1 && data.employeeId.size() <= 128
+        && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
+        && data.employeeCode is string && data.employeeCode.size() >= 3 && data.employeeCode.size() <= 24
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 80
+        && data.costCentre is string && data.costCentre.size() >= 2 && data.costCentre.size() <= 40
+        && isValidGrade(data.grade)
+        && (!('managerId' in data) || (data.managerId is string && data.managerId.size() <= 128))
+        && data.purpose is string && data.purpose.size() >= 3 && data.purpose.size() <= 300
+        && data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 80
+        && data.cityTier in ['Tier 1', 'Tier 2']
+        && data.tripFromDate is string && data.tripFromDate.size() == 10
+        && data.tripToDate is string && data.tripToDate.size() == 10
+        && (data.totalAmount is int || data.totalAmount is float) && data.totalAmount >= 0
+        && (!('totalGstAmount' in data) || ((data.totalGstAmount is int || data.totalGstAmount is float) && data.totalGstAmount >= 0))
+        && (!('lineCount' in data) || (data.lineCount is int && data.lineCount >= 0))
+        && isValidClaimStatus(data.status)
+        && (!('submittedDate' in data) || (data.submittedDate is string && data.submittedDate.size() <= 20))
+        && (!('hasPolicyViolation' in data) || data.hasPolicyViolation is bool)
+        && (!('isDuplicateFlagged' in data) || data.isDuplicateFlagged is bool)
+        && (!('duplicateRefClaimNo' in data) || (data.duplicateRefClaimNo is string && data.duplicateRefClaimNo.size() <= 24))
+        && (!('complianceScore' in data) || ((data.complianceScore is int || data.complianceScore is float) && data.complianceScore >= 0 && data.complianceScore <= 100))
+        && (!('aiComplianceSummary' in data) || (data.aiComplianceSummary is string && data.aiComplianceSummary.size() <= 600))
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    function isValidExpenseLine(data) {
+      return data.keys().hasAll(['id', 'claimId', 'date', 'category', 'merchant', 'amount', 'gstAmount', 'paymentMode', 'policyFlag', 'ownerUid'])
+        && data.keys().hasOnly(['id', 'claimId', 'date', 'category', 'merchant', 'amount', 'gstAmount', 'gstin', 'currency', 'invoiceNo', 'paymentMode', 'receiptName', 'receiptMimeType', 'receiptUrl', 'preApprovalRef', 'aiConfidenceScore', 'aiExtracted', 'aiCategoryReason', 'aiFieldConfidence', 'aiSuggestedValues', 'aiUserOverrides', 'policyFlag', 'policyFlagReason', 'policyPermissibleLimit', 'policyExcessAmount', 'policyExceptionCodes', 'aiPolicyRecommendation', 'justification', 'ownerUid'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.claimId is string && data.claimId.size() >= 1 && data.claimId.size() <= 128
+        && data.date is string && data.date.size() == 10
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.merchant is string && data.merchant.size() >= 2 && data.merchant.size() <= 120
+        && (data.amount is int || data.amount is float) && data.amount >= 0
+        && (data.gstAmount is int || data.gstAmount is float) && data.gstAmount >= 0
+        && (!('gstin' in data) || (data.gstin is string && data.gstin.size() <= 20))
+        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 10))
+        && (!('invoiceNo' in data) || (data.invoiceNo is string && data.invoiceNo.size() <= 60))
+        && data.paymentMode in ['Corporate Card', 'Personal UPI', 'Personal Card', 'Cash', 'NetBanking']
+        && (!('receiptName' in data) || (data.receiptName is string && data.receiptName.size() <= 180))
+        && (!('receiptMimeType' in data) || (data.receiptMimeType is string && data.receiptMimeType.size() <= 80))
+        && (!('receiptUrl' in data) || (data.receiptUrl is string && data.receiptUrl.size() <= 500000))
+        && (!('preApprovalRef' in data) || (data.preApprovalRef is string && data.preApprovalRef.size() <= 60))
+        && (!('aiConfidenceScore' in data) || ((data.aiConfidenceScore is int || data.aiConfidenceScore is float) && data.aiConfidenceScore >= 0 && data.aiConfidenceScore <= 100))
+        && (!('aiExtracted' in data) || data.aiExtracted is bool)
+        && (!('aiCategoryReason' in data) || (data.aiCategoryReason is string && data.aiCategoryReason.size() <= 300))
+        && (!('aiFieldConfidence' in data) || (data.aiFieldConfidence is map && data.aiFieldConfidence.keys().size() <= 15))
+        && (!('aiSuggestedValues' in data) || (data.aiSuggestedValues is map && data.aiSuggestedValues.keys().size() <= 15))
+        && (!('aiUserOverrides' in data) || (data.aiUserOverrides is list && data.aiUserOverrides.size() <= 15))
+        && data.policyFlag in ['Compliant', 'Warning', 'Violation']
+        && (!('policyFlagReason' in data) || (data.policyFlagReason is string && data.policyFlagReason.size() <= 400))
+        && (!('policyPermissibleLimit' in data) || ((data.policyPermissibleLimit is int || data.policyPermissibleLimit is float) && data.policyPermissibleLimit >= 0))
+        && (!('policyExcessAmount' in data) || ((data.policyExcessAmount is int || data.policyExcessAmount is float) && data.policyExcessAmount >= 0))
+        && (!('policyExceptionCodes' in data) || (data.policyExceptionCodes is list && data.policyExceptionCodes.size() <= 10))
+        && (!('aiPolicyRecommendation' in data) || (data.aiPolicyRecommendation is string && data.aiPolicyRecommendation.size() <= 400))
+        && (!('justification' in data) || (data.justification is string && data.justification.size() <= 400))
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidApprovalLog(data) {
+      return data.keys().hasAll(['id', 'claimId', 'action', 'byUserId', 'byName', 'byRole', 'timestamp', 'ownerUid'])
+        && data.keys().hasOnly(['id', 'claimId', 'claimNo', 'action', 'byUserId', 'byName', 'byRole', 'comments', 'timestamp', 'ownerUid'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.claimId is string && data.claimId.size() >= 1 && data.claimId.size() <= 128
+        && (!('claimNo' in data) || (data.claimNo is string && data.claimNo.size() <= 24))
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 60
+        && data.byUserId is string && data.byUserId.size() >= 1 && data.byUserId.size() <= 128
+        && data.byName is string && data.byName.size() >= 2 && data.byName.size() <= 120
+        && isValidRole(data.byRole)
+        && (!('comments' in data) || (data.comments is string && data.comments.size() <= 500))
+        && data.timestamp is string && data.timestamp.size() >= 8 && data.timestamp.size() <= 40
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidAuditEntry(data) {
+      return data.keys().hasAll(['id', 'entityType', 'entityId', 'action', 'actorId', 'actorName', 'actorRole', 'details', 'timestamp', 'ownerUid'])
+        && data.keys().hasOnly(['id', 'entityType', 'entityId', 'claimNo', 'action', 'actorId', 'actorName', 'actorRole', 'details', 'timestamp', 'ownerUid'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.entityType in ['Claim', 'ExpenseLine', 'Policy', 'User', 'Department', 'CostCentre']
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && (!('claimNo' in data) || (data.claimNo is string && data.claimNo.size() <= 24))
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128
+        && data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 120
+        && isValidRole(data.actorRole)
+        && data.details is string && data.details.size() <= 500
+        && data.timestamp is string && data.timestamp.size() >= 8 && data.timestamp.size() <= 40
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    // --- Collection Rules ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwnerData(existing()) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming()) && incoming().ownerUid == request.auth.uid;
+      allow update: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().id == existing().id
+        && (isOwnerData(existing()) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'department', 'costCentre', 'grade', 'managerId', 'location', 'avatarUrl', 'isActive']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /departments/{deptId} {
+      allow get: if isValidId(deptId) && (isOwnerData(existing()) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(deptId) && isSignedIn() && isValidDepartment(incoming()) && incoming().ownerUid == request.auth.uid;
+      allow update: if isValidId(deptId) && isSignedIn() && isValidDepartment(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && (isOwnerData(existing()) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'headName', 'annualBudgetInr']);
+      allow delete: if isValidId(deptId) && isAdmin();
+    }
+
+    match /costCentres/{ccId} {
+      allow get: if isValidId(ccId) && (isOwnerData(existing()) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(ccId) && isSignedIn() && isValidCostCentre(incoming()) && incoming().ownerUid == request.auth.uid;
+      allow update: if isValidId(ccId) && isSignedIn() && isValidCostCentre(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && (isOwnerData(existing()) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'department', 'location']);
+      allow delete: if isValidId(ccId) && isAdmin();
+    }
+
+    match /expensePolicies/{policyId} {
+      allow get: if isValidId(policyId) && (isOwnerData(existing()) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(policyId) && isSignedIn() && isValidExpensePolicy(incoming()) && incoming().ownerUid == request.auth.uid;
+      allow update: if isValidId(policyId) && isSignedIn() && isValidExpensePolicy(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && (isOwnerData(existing()) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['limitPerDay', 'limitPerUnit', 'cityTier', 'requiresReceipt', 'requiresPreApproval', 'gstEligible', 'notes']);
+      allow delete: if isValidId(policyId) && isAdmin();
+    }
+
+    match /expenseClaims/{claimId} {
+      allow get: if isValidId(claimId) && (isOwnerData(existing()) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(claimId) && isSignedIn() && isValidExpenseClaim(incoming()) && incoming().ownerUid == request.auth.uid;
+      allow update: if isValidId(claimId) && isSignedIn() && isValidExpenseClaim(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().claimNo == existing().claimNo
+        && (
+          isAdmin() || (
+            isOwnerData(existing())
+            && !(existing().status in ['Paid', 'Rejected'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['purpose', 'destination', 'cityTier', 'tripFromDate', 'tripToDate', 'totalAmount', 'totalGstAmount', 'lineCount', 'status', 'submittedDate', 'hasPolicyViolation', 'isDuplicateFlagged', 'duplicateRefClaimNo', 'complianceScore', 'aiComplianceSummary', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(claimId) && (isAdmin() || (isOwnerData(existing()) && existing().status == 'Draft'));
+
+      match /lines/{lineId} {
+        allow get: if isValidId(claimId) && isValidId(lineId) && (isOwnerData(existing()) || isAdmin());
+        allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdminEmail());
+        allow create: if isValidId(claimId) && isValidId(lineId) && isSignedIn() && isValidExpenseLine(incoming())
+          && incoming().ownerUid == request.auth.uid
+          && incoming().claimId == claimId
+          && exists(/databases/$(database)/documents/expenseClaims/$(claimId))
+          && get(/databases/$(database)/documents/expenseClaims/$(claimId)).data.ownerUid == request.auth.uid;
+        allow update: if isValidId(claimId) && isValidId(lineId) && isSignedIn() && isValidExpenseLine(incoming())
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().claimId == existing().claimId
+          && (isOwnerData(existing()) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'category', 'merchant', 'amount', 'gstAmount', 'gstin', 'currency', 'invoiceNo', 'paymentMode', 'receiptName', 'receiptMimeType', 'receiptUrl', 'preApprovalRef', 'aiConfidenceScore', 'aiExtracted', 'aiCategoryReason', 'aiFieldConfidence', 'aiSuggestedValues', 'aiUserOverrides', 'policyFlag', 'policyFlagReason', 'policyPermissibleLimit', 'policyExcessAmount', 'policyExceptionCodes', 'aiPolicyRecommendation', 'justification']);
+        allow delete: if isValidId(claimId) && isValidId(lineId) && (isAdmin() || isOwnerData(existing()));
+      }
+
+      match /approvalLogs/{logId} {
+        allow get: if isValidId(claimId) && isValidId(logId) && (isOwnerData(existing()) || isAdmin());
+        allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdminEmail());
+        allow create: if isValidId(claimId) && isValidId(logId) && isSignedIn() && isValidApprovalLog(incoming())
+          && incoming().ownerUid == request.auth.uid
+          && incoming().claimId == claimId
+          && exists(/databases/$(database)/documents/expenseClaims/$(claimId));
+        allow update, delete: if false;
+      }
+    }
+
+    match /auditTrail/{auditId} {
+      allow get: if isValidId(auditId) && (isOwnerData(existing()) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(auditId) && isSignedIn() && isValidAuditEntry(incoming()) && incoming().ownerUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}
